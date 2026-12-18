@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vinyl shelf</title>
+<meta name="claude:search" content="A personal vinyl record collection manager. Search, sort and filter records, add or edit entries with separate disc and sleeve damage levels from 0 to 7, track cleaning and sleeve wrapping, see stats by decade, and copy or paste the collection as CSV. Works like a phone app; data stays in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#e8ecee;--surf:#f7f9fa;--ink:#12202b;--mute:#5d6b76;--line:#cfd7dc;--acc:#0f6b5c;--accink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f171d;--surf:#17232b;--ink:#e6edf1;--mute:#93a3ae;--line:#2a3943;--acc:#4fc3a8;--accink:#06201b}}
+:root[data-theme="dark"]{--bg:#0f171d;--surf:#17232b;--ink:#e6edf1;--mute:#93a3ae;--line:#2a3943;--acc:#4fc3a8;--accink:#06201b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 "Instrument Sans",system-ui,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px 16px 96px}
+h1{font:700 2rem/1 "Bricolage Grotesque",Georgia,serif;margin:8px 0 2px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 14px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+button,select,input,textarea{font:inherit;color:inherit}
+.tab,.chip,.btn{border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:8px 14px;cursor:pointer}
+.tab[aria-selected=true],.chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.btn.main{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.btn.warn{color:#b3261e;border-color:#b3261e}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tools{display:grid;gap:8px;margin-bottom:12px}
+.tools input,.tools select,.f input[type=text],.f input[type=number],.f textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding:0;list-style:none}.list .empty{grid-column:1/-1}@media(min-width:420px){.list{grid-template-columns:repeat(4,1fr)}}@media(min-width:600px){.list{grid-template-columns:repeat(5,1fr)}}
+.rec{display:block;aspect-ratio:1;width:100%;padding:0;border:0;border-radius:8px;cursor:pointer;position:relative;overflow:hidden;background:hsl(var(--h) 30% 28%)}
+.disc{position:absolute;inset:11%;border-radius:50%;background:radial-gradient(circle,#0003 0 3%,hsl(var(--h) 55% 52%) 4% 30%,#15191c 31% 100%);box-shadow:inset 0 0 0 2px #2b3237}
+.rec .t{font-weight:600}.rec .a{color:var(--mute);font-size:.92rem}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:.8rem}
+.tag{border-radius:6px;padding:1px 7px;border:1px solid var(--line);color:var(--mute)}
+.lvl{color:#fff;border:0}
+.empty{padding:28px 8px;color:var(--mute);text-align:center}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stat{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font:700 1.6rem "Bricolage Grotesque",Georgia,serif}.stat span{color:var(--mute);font-size:.85rem}
+.bar{display:grid;grid-template-columns:52px 1fr 28px;gap:8px;align-items:center;margin:6px 0}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--acc)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.f label{display:block;margin:10px 0 4px;font-weight:600;font-size:.92rem}
+.f .chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}
+.f input[type=range]{width:100%;accent-color:var(--acc)}
+.acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.data{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap}
+textarea{min-height:140px;font:13px/1.3 ui-monospace,monospace}
+@media (prefers-reduced-motion:no-preference){.panel{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vinyl shelf</h1>
+  <p class="sub" id="sub"></p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabList" aria-selected="true">Records</button>
+    <button class="tab" role="tab" id="tabStats" aria-selected="false">Stats</button>
+  </div>
+  <section id="viewList">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search title, artist or code" aria-label="Search">
+      <div class="row2">
+        <select id="sort" aria-label="Sort by">
+          <option value="artist">Sort: artist</option><option value="title">Sort: title</option>
+          <option value="year">Sort: year, oldest first</option><option value="worst">Sort: most damaged first</option>
+        </select>
+        <select id="dec" aria-label="Decade"></select>
+      </div>
+      <div><button class="chip" id="care" aria-pressed="false">Needs care</button></div>
+    </div>
+    <ul class="list" id="list"></ul>
+  </section>
+  <section id="viewStats" hidden></section>
+  <div class="data">
+    <button class="btn" id="exp">Copy as CSV</button>
+    <button class="btn" id="imp">Paste CSV to add</button>
+    <button class="btn" id="rst">Restore my original 52</button>
+  </div>
+</div>
+<button class="btn main fab" id="add">Add record</button>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+
+<script>
+const SEED=[{"code":"RTTV 10019","title":"Disco do Ano da Música Portuguesa","artist":"Vários","year":1982,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"LPP 25","title":"Diabo do Belho!...","artist":"Raizes","year":1985,"disc":0,"sleeve":2,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"CBS 88658 076","title":"Por Este Rio Acima","artist":"Fausto","year":1984,"disc":2,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"PH 6858 090","title":"Almoraima","artist":"Paco de Lucia","year":1976,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"DS 101/3","title":"Bella Ciao","artist":"Il Nuovo Canzoniere Italiano","year":1965,"disc":3,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"DS 101/3","title":"Bella Ciao","artist":"Il Nuovo Canzoniere Italiano","year":1965,"disc":3,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"RT LP 18031 65","title":"Traz outro amigo também","artist":"José Afonso","year":1970,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"EDL 18.020","title":"Baladas e Fados de Coimbra","artist":"José Afonso","year":1982,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"SLP 007","title":"Galinhas do Mato","artist":"José Afonso","year":1985,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"LDX 74558","title":"Cantigas do Maio","artist":"José Afonso","year":1974,"disc":1,"sleeve":1,"clean":true,"wrapIn":false,"wrapOut":false,"notes":""},{"code":"60001","title":"Woodstock (Music From The Original Soundtrack And More)","artist":"Vários","year":1970,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":"Hard Case"},{"code":"P88008 PP","title":"Roberto Carlos","artist":"Roberto Carlos","year":1988,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":"Hard Case"},{"code":"DP 008","title":"Até Ao Pescoço","artist":"José Jorge Letria","year":1972,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"7811781","title":"Lisboa","artist":"Madredeus","year":1992,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"7811781","title":"Lisboa","artist":"Madredeus","year":1992,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"SH 10041B","title":"je ne connais pas cet homme.","artist":"areski et","year":1973,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"CBS 32064","title":"Pearl","artist":"Janis Joplin","year":1971,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"505106","title":"FMI","artist":"José Mário Branco","year":1982,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"ESC 320","title":"François Béranger","artist":"François Béranger","year":1974,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"ZYT 24 DLP 30-204","title":"I Han Es Zündhölzli Azündt","artist":"Mani Matter","year":1973,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"96 010","title":"Brel","artist":"Brel","year":1977,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"2445 004","title":"Τραγούδια Του Αγώνα / Chansons De Lutte / Songs Of Strife","artist":"Mikis Theodorakis","year":1971,"disc":2,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"14.230008.38","title":"Agora... Assobia-lhe às botas!","artist":"Trigo Limpo","year":1985,"disc":3,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"STU 70684","title":"Naples Au XVIIIe Siècle · Quatre Concertos Pour Mandolines","artist":"G. Cabbellone* / D. Caudioso* / Eterardi* / G. Giuliano* – Alessandro Pitrelli & Bonifaccio Bianchi*, I Solisti Veneti, Claudio Scimone","year":1971,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"828198-1","title":"Salutation Road","artist":"Martin Stephenson & The Daintees","year":1990,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"210 379","title":"Affection","artist":"Lisa Stansfield","year":1989,"disc":2,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"EPC 650171 7","title":"Rock The Night","artist":"Europe","year":1986,"disc":0,"sleeve":2,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"8E 006 97939 G","title":"Don't Go Breaking My Heart","artist":"Elton John, Kiki Dee","year":1976,"disc":2,"sleeve":2,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"KSAT 594","title":"Romântico Mas Não Trôpego","artist":"José Cid","year":1977,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"N-S-07-1","title":"Raised on Robbery / Court and Spark","artist":"Joni Mitchell","year":1973,"disc":0,"sleeve":2,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"EL 43109-1","title":"Ungarische Rhapsodien Nr. 2-6, Rakoczy Marsch","artist":"Willi Boskovsky","year":1984,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"25821","title":"Kaya","artist":"Bob Marley & The Wailers","year":1978,"disc":4,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"ESRF 1051","title":"La Vie En Rose / Hymne A L'Amour / L'Accordéoniste / Les Trois Cloches","artist":"Edith Piaf","year":1962,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"ARN 34222","title":"Un Rio de Sangre","artist":"Violeta Parra","year":1974,"disc":0,"sleeve":1,"clean":true,"wrapIn":false,"wrapOut":false,"notes":""},{"code":"60243","title":"Ihre Großen Erfolge","artist":"Hildegard Knef","year":1964,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"KRA 3003","title":"Groupe De Femmes Algériennes","artist":"Djur Djura","year":1982,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"CBS 86309","title":"Emotion","artist":"Barbra Streisand","year":1984,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"LPEM 19383","title":"Konzert Für Gitarre Und Orchester E Dur • Suite Nr. 3 A-dur","artist":"Segovia* - Boccherini* / Cassadó* / Johann Sebastian Bach","year":1964,"disc":2,"sleeve":2,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"FLD 550","title":"Improvisations Flûte de Pan et Orgue","artist":"Gheorge Zamfir et Marcel Cellier","year":1975,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"605461","title":"Bête Noire","artist":"Bryan Ferry","year":1987,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":"near mint"},{"code":"206085","title":"3","artist":"Indochine","year":1985,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"PL 71499","title":"Pierre Bachelet","artist":"Pierre Bachelet","year":1987,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"CBS 463462 1","title":"Sarbacane","artist":"Francis Cabrel","year":1989,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"2C 068-07356","title":"The Beatles Ballads","artist":"The Beatles","year":1980,"disc":0,"sleeve":1,"clean":true,"wrapIn":false,"wrapOut":false,"notes":""},{"code":"1775431","title":"Mensagem","artist":"Frei Hermeno da Câmara","year":1984,"disc":0,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"1405971","title":"Baile no Bosque","artist":"Trovante","year":1983,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"7956661","title":"Um Destes Dias ...","artist":"Trovante","year":1990,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"1400074","title":"Joanna","artist":"Joanna","year":1991,"disc":5,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":"dobrado, grave"},{"code":"1650421","title":"The Final Cut","artist":"Pink Floyd","year":1983,"disc":2,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""},{"code":"7487751","title":"Quimera","artist":"Lara Li","year":1988,"disc":1,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"1PSXL 6880","title":"Star Wars 2001 Jupiter Mars","artist":"Holst, London Philharmonic Orchestra, Sir Georg Solti & John Williams, Los Angeles Philharmonic Orchestra, Zubin Mehta","year":1978,"disc":0,"sleeve":0,"clean":true,"wrapIn":true,"wrapOut":true,"notes":""},{"code":"603306","title":"Ser Solidário","artist":"José Mário Branco","year":1982,"disc":2,"sleeve":1,"clean":true,"wrapIn":true,"wrapOut":false,"notes":""}];
+const KEY="vinyl.shelf.v1";
+let recs=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const seed=()=>SEED.map(r=>({id:uid(),...r}));
+function load(){try{const v=localStorage.getItem(KEY);if(v){recs=JSON.parse(v);return}}catch(e){}recs=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(recs))}catch(e){}}
+const hue=r=>{let h=0;for(const c of (r.code||r.title))h=(h*31+c.charCodeAt(0))%360;return h};
+const lvl=n=>`hsl(${150-20*n} 55% 36%)`;
+const worst=r=>Math.max(r.disc,r.sleeve);
+const needsCare=r=>worst(r)>=3||!r.clean;
+const decade=r=>r.year?Math.floor(r.year/10)*10+"s":"Unknown";
+
+function filtered(){
+  const q=$("#q").value.toLowerCase().trim(),d=$("#dec").value,care=$("#care").getAttribute("aria-pressed")==="true",s=$("#sort").value;
+  let a=recs.filter(r=>(!q||[r.title,r.artist,r.code,r.notes].join(" ").toLowerCase().includes(q))&&(!d||decade(r)===d)&&(!care||needsCare(r)));
+  const by={artist:(x,y)=>x.artist.localeCompare(y.artist),title:(x,y)=>x.title.localeCompare(y.title),year:(x,y)=>(x.year||9999)-(y.year||9999),worst:(x,y)=>worst(y)-worst(x)};
+  return a.sort(by[s]);
+}
+function renderDec(){
+  const cur=$("#dec").value,ds=[...new Set(recs.map(decade))].sort();
+  $("#dec").innerHTML='<option value="">All decades</option>'+ds.map(d=>`<option${d===cur?" selected":""}>${d}</option>`).join("");
+}
+function renderList(){
+  const a=filtered();
+  $("#sub").textContent=`${recs.length} records, ${recs.filter(needsCare).length} need care`;
+  $("#list").innerHTML=a.length?a.map(r=>`<li><button class="rec" data-id="${r.id}" style="--h:${hue(r)}" aria-label="${esc(r.title)}, ${esc(r.artist)}"><div class="disc"></div></button></li>`).join("")
+    :`<li class="empty">${recs.length?"No records match. Clear the search or filters.":"Your shelf is empty. Tap Add record to start."}</li>`;
+}
+function renderStats(){
+  const n=recs.length||1,avg=k=>(recs.reduce((s,r)=>s+r[k],0)/n).toFixed(1);
+  const by={};recs.forEach(r=>by[decade(r)]=(by[decade(r)]||0)+1);
+  const max=Math.max(1,...Object.values(by));
+  $("#viewStats").innerHTML=`<div class="stats"><div class="stat"><b>${recs.length}</b><span>records</span></div>
+  <div class="stat"><b>${avg("disc")}</b><span>avg disc damage</span></div><div class="stat"><b>${avg("sleeve")}</b><span>avg sleeve damage</span></div>
+  <div class="stat"><b>${recs.filter(r=>!r.clean).length}</b><span>not cleaned</span></div>
+  <div class="stat"><b>${recs.filter(r=>!r.wrapIn).length}</b><span>no inner wrap</span></div>
+  <div class="stat"><b>${recs.filter(r=>!r.wrapOut).length}</b><span>no outer wrap</span></div></div>
+  <h2 style="font:700 1.2rem 'Bricolage Grotesque',serif">Records per decade</h2>`+
+  Object.keys(by).sort().map(d=>`<div class="bar"><span>${d}</span><i style="width:${by[d]/max*100}%"></i><span>${by[d]}</span></div>`).join("");
+}
+function render(){renderDec();renderList();renderStats()}
+
+function openSheet(html){$("#panel").innerHTML=html;$("#sheet").hidden=false}
+function closeSheet(){$("#sheet").hidden=true}
+function form(r){
+  const isNew=!r;r=r||{code:"",title:"",artist:"",year:"",disc:0,sleeve:0,clean:false,wrapIn:false,wrapOut:false,notes:""};
+  openSheet(`<div class="f"><h2 style="margin:0;font:700 1.4rem 'Bricolage Grotesque',serif">${isNew?"Add record":"Edit record"}</h2>
+  <label for="fT">Title</label><input type="text" id="fT" value="${esc(r.title)}">
+  <label for="fA">Artist</label><input type="text" id="fA" value="${esc(r.artist)}">
+  <div class="row2"><div><label for="fY">Year</label><input type="number" id="fY" value="${r.year||""}"></div>
+  <div><label for="fC">Catalogue number</label><input type="text" id="fC" value="${esc(r.code)}"></div></div>
+  <label for="fD">Disc damage: <output id="oD">${r.disc}</output> of 7</label><input type="range" id="fD" min="0" max="7" value="${r.disc}">
+  <label for="fS">Sleeve damage: <output id="oS">${r.sleeve}</output> of 7</label><input type="range" id="fS" min="0" max="7" value="${r.sleeve}">
+  <label class="chk"><input type="checkbox" id="fCl"${r.clean?" checked":""}> Cleaned</label>
+  <label class="chk"><input type="checkbox" id="fWi"${r.wrapIn?" checked":""}> Inner sleeve wrapped</label>
+  <label class="chk"><input type="checkbox" id="fWo"${r.wrapOut?" checked":""}> Outer sleeve wrapped</label>
+  <label for="fN">Notes</label><textarea id="fN" style="min-height:70px">${esc(r.notes)}</textarea>
+  <p id="err" style="color:#b3261e;margin:8px 0 0" role="alert"></p>
+  <div class="acts"><button class="btn main" id="ok">Save record</button><button class="btn" id="no">Cancel</button>
+  ${isNew?"":'<button class="btn warn" id="del">Delete record</button>'}</div></div>`);
+  $("#fD").oninput=e=>$("#oD").textContent=e.target.value;$("#fS").oninput=e=>$("#oS").textContent=e.target.value;
+  $("#no").onclick=closeSheet;
+  $("#ok").onclick=()=>{
+    const t=$("#fT").value.trim();if(!t){$("#err").textContent="Add a title to save this record.";return}
+    const o={title:t,artist:$("#fA").value.trim(),year:parseInt($("#fY").value)||null,code:$("#fC").value.trim(),disc:+$("#fD").value,sleeve:+$("#fS").value,
+      clean:$("#fCl").checked,wrapIn:$("#fWi").checked,wrapOut:$("#fWo").checked,notes:$("#fN").value.trim()};
+    if(isNew)recs.push({id:uid(),...o});else Object.assign(r,o);
+    save();closeSheet();render();
+  };
+  const d=$("#del");if(d)d.onclick=()=>{d.textContent="Tap again to delete";d.onclick=()=>{recs=recs.filter(x=>x!==r);save();closeSheet();render()}};
+}
+function detail(r){
+  openSheet(`<div class="f"><div class="rec" style="--h:${hue(r)};width:150px;margin:0 auto 14px;cursor:default"><div class="disc"></div></div>
+  <h2 style="margin:0;font:700 1.5rem 'Bricolage Grotesque',Georgia,serif;text-align:center">${esc(r.title)}</h2>
+  <p class="sub" style="text-align:center;margin:4px 0 0">${esc(r.artist)}${r.year?" ("+r.year+")":""}</p>
+  <div class="meta" style="justify-content:center;margin:12px 0"><span class="tag lvl" style="background:${lvl(r.disc)}">Disc damage ${r.disc}</span><span class="tag lvl" style="background:${lvl(r.sleeve)}">Sleeve damage ${r.sleeve}</span>
+  <span class="tag">${r.clean?"Cleaned":"Not cleaned"}</span><span class="tag">Inner wrap: ${r.wrapIn?"yes":"no"}</span><span class="tag">Outer wrap: ${r.wrapOut?"yes":"no"}</span></div>
+  ${r.code?`<p style="margin:6px 0"><b>Catalogue no.</b> ${esc(r.code)}</p>`:""}${r.notes?`<p style="margin:6px 0"><b>Notes</b> ${esc(r.notes)}</p>`:""}
+  <div class="acts"><button class="btn main" id="ed">Edit record</button><button class="btn" id="no">Close</button></div></div>`);
+  $("#no").onclick=closeSheet;$("#ed").onclick=()=>form(r);
+}
+function toCSV(){
+  const h=["code","title","artist","year","disc","sleeve","clean","wrapIn","wrapOut","notes"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  return [h.join(",")].concat(recs.map(r=>h.map(k=>q(r[k])).join(","))).join("\n");
+}
+function parseCSV(t){
+  const rows=[];let row=[],f="",inq=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(inq){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else inq=false}else f+=c}
+    else if(c=='"')inq=true;else if(c==","){row.push(f);f=""}
+    else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const bool=v=>/^(true|1|yes)$/i.test((v||"").trim());
+$("#exp").onclick=()=>{openSheet(`<div class="f"><h2 style="margin:0">Your collection as CSV</h2><p class="sub">Select all and copy. Paste it into Excel, Sheets or a text file.</p>
+  <textarea id="ta" readonly>${esc(toCSV())}</textarea><div class="acts"><button class="btn main" id="cp">Copy to clipboard</button><button class="btn" id="no">Close</button></div></div>`);
+  $("#no").onclick=closeSheet;$("#ta").focus();$("#ta").select();
+  $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText($("#ta").value);$("#cp").textContent="Copied"}catch(e){$("#ta").select();$("#cp").textContent="Press Ctrl+C or long-press to copy"}}};
+$("#imp").onclick=()=>{openSheet(`<div class="f"><h2 style="margin:0">Add records from CSV</h2><p class="sub">Paste rows with a header line. Columns used: title, artist, year, code, disc, sleeve, clean, wrapIn, wrapOut, notes.</p>
+  <textarea id="ta"></textarea><p id="err" style="color:#b3261e" role="alert"></p><div class="acts"><button class="btn main" id="go">Add records</button><button class="btn" id="no">Cancel</button></div></div>`);
+  $("#no").onclick=closeSheet;
+  $("#go").onclick=()=>{const rows=parseCSV($("#ta").value);if(rows.length<2){$("#err").textContent="Paste a header line followed by at least one record.";return}
+    const h=rows[0].map(x=>x.trim().toLowerCase()),ix=k=>h.indexOf(k.toLowerCase()),g=(r,k)=>ix(k)<0?"":(r[ix(k)]||"").trim();
+    if(ix("title")<0){$("#err").textContent="The header needs a title column.";return}
+    const add=rows.slice(1).filter(r=>g(r,"title")).map(r=>({id:uid(),title:g(r,"title"),artist:g(r,"artist"),year:parseInt(g(r,"year"))||null,code:g(r,"code"),
+      disc:Math.min(7,Math.max(0,parseInt(g(r,"disc"))||0)),sleeve:Math.min(7,Math.max(0,parseInt(g(r,"sleeve"))||0)),clean:bool(g(r,"clean")),wrapIn:bool(g(r,"wrapin")),wrapOut:bool(g(r,"wrapout")),notes:g(r,"notes")}));
+    recs=recs.concat(add);save();closeSheet();render()}};
+$("#rst").onclick=()=>{openSheet(`<div class="f"><h2 style="margin:0">Restore your original 52?</h2><p class="sub">This replaces everything on the shelf, including records you added or edited.</p>
+  <div class="acts"><button class="btn warn" id="go">Replace with original 52</button><button class="btn" id="no">Cancel</button></div></div>`);
+  $("#no").onclick=closeSheet;$("#go").onclick=()=>{recs=seed();save();closeSheet();render()}};
+
+$("#list").onclick=e=>{const b=e.target.closest(".rec");if(b)detail(recs.find(r=>r.id===b.dataset.id))};
+$("#add").onclick=()=>form();
+["q","sort","dec"].forEach(i=>$("#"+i).addEventListener("input",renderList));
+$("#care").onclick=e=>{e.currentTarget.setAttribute("aria-pressed",e.currentTarget.getAttribute("aria-pressed")!=="true");renderList()};
+$("#sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+function tab(s){$("#tabList").setAttribute("aria-selected",!s);$("#tabStats").setAttribute("aria-selected",s);$("#viewList").hidden=s;$("#viewStats").hidden=!s}
+$("#tabList").onclick=()=>tab(false);$("#tabStats").onclick=()=>tab(true);
+load();render();
+</script>
+</body>
+</html>
